@@ -91,7 +91,7 @@ public final class BlastproofGameTest implements CustomTestMethodInvoker {
         var zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 3.5F, 2.0F, 2.5F);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
-        player.setInvulnerable(false);
+        player.getAbilities().invulnerable = false;
         Vec3 playerPosition = helper.absoluteVec(new Vec3(1.5, 2.0, 2.5));
         player.teleportTo(playerPosition.x, playerPosition.y, playerPosition.z);
 

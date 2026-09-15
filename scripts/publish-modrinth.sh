@@ -63,7 +63,7 @@ version_data=$(
         process.stdout.write(JSON.stringify({
             name: `Blastproof ${versionNumber}`,
             version_number: versionNumber,
-            changelog: "Add per-source mob explosion immunity, explicit bed and respawn-anchor classification, and automated behavior coverage. Upgrading from 0.2.x: configure the explicit bed and respawn_anchor keys if you previously relied on other.",
+            changelog: `Add support for Minecraft ${minecraftVersion}.`,
             dependencies: [{ project_id: "P7dR8mSH", dependency_type: "required" }],
             game_versions: [minecraftVersion],
             version_type: "release",

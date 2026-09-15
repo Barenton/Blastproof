@@ -16,11 +16,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(BedBlock.class)
 public abstract class BedBlockMixin {
     @Redirect(
-            method = "useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;"
+            method = "destroyOnUse(Lnet/minecraft/world/level/block/state/BlockState;"
                     + "Lnet/minecraft/world/level/Level;"
                     + "Lnet/minecraft/core/BlockPos;"
                     + "Lnet/minecraft/world/entity/player/Player;"
-                    + "Lnet/minecraft/world/phys/BlockHitResult;)"
+                    + ")"
                     + "Lnet/minecraft/world/InteractionResult;",
             at = @At(
                     value = "INVOKE",
