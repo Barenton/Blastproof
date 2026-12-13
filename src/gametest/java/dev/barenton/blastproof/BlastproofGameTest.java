@@ -2,11 +2,14 @@ package dev.barenton.blastproof;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -25,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import java.lang.reflect.Method;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 public final class BlastproofGameTest implements CustomTestMethodInvoker {
     @GameTest
@@ -78,18 +82,10 @@ public final class BlastproofGameTest implements CustomTestMethodInvoker {
 
     @SuppressWarnings("removal")
     private static void verifyCommandAndBedImmunity(GameTestHelper helper) {
-        helper.getLevel().getServer().getCommands().performPrefixedCommand(
-                helper.getLevel().getServer().createCommandSourceStack(),
-                "blastproof disableMobDamage bed true"
-        );
-        assertTrue(
-                BlastproofConfig.get(BlastproofConfig.SECTION_MOB_DAMAGE, "bed", false),
-                "The disableMobDamage command did not persist the bed setting"
-        );
-
         Vec3 center = helper.absoluteVec(new Vec3(2.5, 2.0, 2.5));
         var zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 3.5F, 2.0F, 2.5F);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        verifyBedCommand(helper, player);
         player.setGameMode(GameType.SURVIVAL);
         player.getAbilities().invulnerable = false;
         Vec3 playerPosition = helper.absoluteVec(new Vec3(1.5, 2.0, 2.5));
@@ -115,6 +111,34 @@ public final class BlastproofGameTest implements CustomTestMethodInvoker {
                 player.getHealth() < playerHealth || player.getDeltaMovement().lengthSqr() > 0.0,
                 "Player should retain vanilla bed explosion effects"
         );
+    }
+
+    private static void verifyBedCommand(GameTestHelper helper, ServerPlayer player) {
+        var server = helper.getLevel().getServer();
+        var commands = server.getCommands();
+        String command = "blastproof disableMobDamage bed true";
+        String section = BlastproofConfig.SECTION_MOB_DAMAGE;
+        BlastproofConfig.updateEntry(section, "bed", false);
+        commands.performPrefixedCommand(player.createCommandSourceStack()
+                .withPermission(PermissionSet.NO_PERMISSIONS).withSuppressedOutput(), command);
+        assertTrue(!BlastproofConfig.get(section, "bed", false),
+                "A player without permissions changed the bed setting");
+
+        var playerList = server.getPlayerList();
+        try {
+            playerList.op(player.nameAndId(), Optional.of(LevelBasedPermissionSet.GAMEMASTER), Optional.empty());
+            var suggestionContext = new ServerPlayerSuggestionContext(player);
+            var suggestions = commands.suggestionBox().parse("blastproof disableMobDamage b", suggestionContext)
+                    .computeSuggestions().join();
+            assertTrue(suggestions.getList().stream().anyMatch(suggestion -> suggestion.getText().equals("bed")),
+                    "The disableMobDamage command did not suggest the bed key");
+
+            commands.performPrefixedCommand(player.createCommandSourceStack(), command);
+            assertTrue(BlastproofConfig.get(section, "bed", false),
+                    "The disableMobDamage command did not persist the bed setting");
+        } finally {
+            playerList.deop(player.nameAndId());
+        }
     }
 
     private static void verifyActualNetherBedImmunity(GameTestHelper helper) {

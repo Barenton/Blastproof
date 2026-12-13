@@ -7,21 +7,20 @@
 package dev.barenton.blastproof;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.permissions.PermissionCheck;
-
-import java.util.Set;
 
 public final class BlastproofCommands {
     private static final String LOG_PREFIX = "[Blastproof]";
-    private static final PermissionCheck BLASTPROOF_PERMISSION = Commands.LEVEL_GAMEMASTERS;
 
     // Prevent instantiation
     private BlastproofCommands() {
@@ -51,12 +50,12 @@ public final class BlastproofCommands {
                                               String commandName) {
         dispatcher.register(
                 Commands.literal("blastproof")
-                        .requires(Commands.hasPermission(BLASTPROOF_PERMISSION))
+                        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(Commands.literal(commandName)
-                                .then(Commands.argument("key", StringArgumentType.word())
+                                .then(Commands.argument("key", StringArgument.word())
                                         .suggests(createSuggestionProvider(sectionKey))
                                         .executes(ctx -> handleGet(ctx, sectionKey, commandName))
-                                        .then(Commands.argument("value", BoolArgumentType.bool())
+                                        .then(Commands.argument("value", BooleanArgument.bool())
                                                 .executes(ctx -> handleSet(ctx, sectionKey, commandName))
                                         )
                                 )
@@ -75,8 +74,8 @@ public final class BlastproofCommands {
     private static int handleSet(CommandContext<CommandSourceStack> ctx,
                                  String section,
                                  String commandName) {
-        String key = StringArgumentType.getString(ctx, "key");
-        boolean newValue = BoolArgumentType.getBool(ctx, "value");
+        String key = StringArgument.getString(ctx, "key");
+        boolean newValue = BooleanArgument.getBool(ctx, "value");
 
         // Update config; returns false if key is invalid or update failed
         if (BlastproofConfig.updateEntry(section, key, newValue)) {
@@ -106,7 +105,7 @@ public final class BlastproofCommands {
     private static int handleGet(CommandContext<CommandSourceStack> ctx,
                                  String section,
                                  String commandName) {
-        String key = StringArgumentType.getString(ctx, "key");
+        String key = StringArgument.getString(ctx, "key");
         boolean value = BlastproofConfig.get(section, key, true);
 
         ctx.getSource().sendSuccess(
@@ -125,10 +124,7 @@ public final class BlastproofCommands {
      * @return A SuggestionProvider that suggests each key from the config
      */
     private static SuggestionProvider<CommandSourceStack> createSuggestionProvider(String section) {
-        return (ctx, builder) -> {
-            Set<String> keys = BlastproofConfig.getKeysForSection(section);
-            keys.forEach(builder::suggest);
-            return builder.buildFuture();
-        };
+        return SuggestionProviders.serverOnly((server, ctx, builder) ->
+                SuggestionContext.suggest(BlastproofConfig.getKeysForSection(section), builder));
     }
 }
